@@ -1,6 +1,7 @@
-"""Payment service. The card processor is simulated: tokens that start with `bad` are declined."""
+"""Payment service. Without a card processor, tokens that start with `bad` are declined."""
 
 import logging
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -33,12 +34,14 @@ def approve(card_token: str) -> bool:
     return not card_token.startswith("bad")
 
 
-def create_app(ledger: Ledger, auth: Auth) -> FastAPI:
+def create_app(
+    ledger: Ledger, auth: Auth, ask: Callable[[str], bool] = approve
+) -> FastAPI:
     app = FastAPI(title="payments", dependencies=[Depends(auth.service)])
 
     @app.post("/charges", status_code=201)
     def charge(body: ChargeBody, key: Key) -> EntryView:
-        if ledger.find(key) is None and not approve(body.card_token):
+        if ledger.find(key) is None and not ask(body.card_token):
             log.warning("charge %s declined", key)
             raise HTTPException(402, "declined")
         try:
