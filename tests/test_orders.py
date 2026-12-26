@@ -44,3 +44,11 @@ def test_a_refund_happens_once(shop: Shop) -> None:
     assert shop.orders.post(refund, headers=shop.sign_in()).json()["status"] == "refunded"
     assert shop.ledger.balance(order_id) == 0
     assert shop.orders.post(refund, headers=shop.sign_in()).status_code == 409
+
+
+def test_part_of_an_order_can_be_refunded(shop: Shop) -> None:
+    order = shop.buy({"mug": 1}).json()
+    path = f"/orders/{order['id']}/refund"
+    response = shop.orders.post(path, json={"amount_cents": 500}, headers=shop.sign_in())
+    assert response.json()["status"] == "paid"
+    assert shop.ledger.balance(order["id"]) == order["total_cents"] - 500

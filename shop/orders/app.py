@@ -30,6 +30,10 @@ class OrderBody(BaseModel):
     coupon: str | None = None
 
 
+class RefundBody(BaseModel):
+    amount_cents: int | None = Field(default=None, gt=0)  # none: all of it
+
+
 class OrderView(BaseModel):
     id: str
     items: dict[str, int]
@@ -104,10 +108,13 @@ def create_app(
         return _view(order)
 
     @app.post("/orders/{order_id}/refund")
-    def refund_order(order: OwnOrder) -> OrderView:
+    def refund_order(order: OwnOrder, body: RefundBody | None = None) -> OrderView:
         if order.status not in ("paid", "shipped"):
             raise HTTPException(409, f"an order that is {order.status} cannot be refunded")
-        payments.refund(order.id, order.total_cents)  # safe to repeat
+        amount = (body.amount_cents if body else None) or order.total_cents
+        payments.refund(order.id, amount)  # safe to repeat
+        if amount < order.total_cents:
+            return _view(order)
         try:
             return _view(store.move(order.id, "refunded"))
         except WrongStatus as exc:
