@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS orders_customer ON orders (customer_id, created_at);
 # What may follow each status. Paid orders can be shipped or refunded, never paid again.
 NEXT = {
     "new": {"paid", "cancelled"},
-    "paid": {"shipped", "refunded"},
+    "paid": {"shipped", "refunded"},  # stays as it is while a refund is only partial
     "shipped": {"refunded"},
     "cancelled": set(),
     "refunded": set(),
